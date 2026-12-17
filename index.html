@@ -349,6 +349,8 @@ function buildSeries(){
   const H=D.hist,ev=[],tras=new Set(D.lots.filter(l=>l.tipo==='traspaso').map(l=>l.t+'|'+l.fc));
   FL=[];
   D.lots.forEach(l=>{
+    // Compra y venta en ≤7 días (asignación + ejercicio de un spread, intradía…): solo cuenta su resultado ese día, sin inflar valor ni aportación
+    if(l.fv&&l.flujoC&&l.eurV&&days(l.fv,l.fc)<=7&&!tras.has(l.t+'|'+l.fv)){const r=l.eurV-l.eur;ev.push({d:l.fv,div:r,isDiv:true});FL.push({d:l.fv,a:r});return}
     ev.push({d:l.fc,t:l.t,q:l.q,p:l.eur/l.q,s:1,inv:l.flujoC?l.eur:0});
     if(l.flujoC)FL.push({d:l.fc,a:-l.eur});
     if(l.fv){const cash=!tras.has(l.t+'|'+l.fv);ev.push({d:l.fv,t:l.t,q:l.q,p:l.eurV/l.q,s:-1,inv:cash?-l.eurV:0});if(cash)FL.push({d:l.fv,a:l.eurV})}
