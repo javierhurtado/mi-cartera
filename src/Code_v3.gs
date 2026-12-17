@@ -117,6 +117,7 @@ function readCartera_(ss) {
   const positions = [];
   for (let r = hr + 1; r < vals.length; r++) {
     const row = vals[r], t = String(row[C.t] || '').trim().toUpperCase(), q = num_(row[C.q]);
+    if (t === 'TICKER') break;   // a partir de aquí empieza el bloque de opciones abiertas de Cartera
     if (!t || !(q > 0)) continue;
     positions.push({ t, q, pmc: num_(row[C.pmc]), px: num_(row[C.px]), chg: chg_(row[C.chg]), ccy: row[C.ccy], cost: num_(row[C.cost]),
       val: num_(row[C.val]), pyg: num_(row[C.pyg]), div: num_(row[C.div]) || 0, sector: row[C.sector] || '', sub: row[C.sub] || '' });
@@ -154,17 +155,23 @@ function readOper_(ss, tz) {
   return { lots, skipped, tipos, movs };
 }
 
-/* ---------- Opc. (opciones cerradas: PyG por contrato) ---------- */
+/* ---------- Opc. (opciones cerradas: PyG por contrato) ----------
+ * Formato actual (pestaña que rellena el script de IB): Subyacente, Contrato, Estado, Tipo, Strike, Vencimiento, …, Cierre, …, PyG (€), …, Año, …, Estrategia.
+ * Se mantiene la lectura del formato antiguo (Ticker, Vencimiento, PyG, Tipo de compra, Ejercicio fiscal, Símbolo). */
 function readOpc_(ss, tz) {
   const sh = ss.getSheetByName('Opc.'); if (!sh) return [];
-  const vals = sh.getDataRange().getValues(), h = vals[0].map(norm_);
-  const iT = h.indexOf('ticker'), iF = h.indexOf('vencimiento'), iP = h.indexOf('pyg'), iY = h.indexOf('tipo de compra'), iFY = h.indexOf('ejercicio fiscal'), iS = h.indexOf('simbolo'), iK = h.indexOf('strike');
+  const vals = sh.getDataRange().getValues(), h = vals[0].map(norm_), ix = (...ns) => { for (const n of ns) { const i = h.indexOf(norm_(n)); if (i >= 0) return i; } return -1; };
+  const iT = ix('ticker', 'subyacente'), iF = ix('vencimiento'), iC = ix('cierre'), iP = ix('pyg', 'pyg (€)'), iE = ix('estado'),
+        iY = ix('tipo de compra', 'estrategia', 'tipo'), iFY = ix('ejercicio fiscal', 'año'), iS = ix('simbolo', 'contrato'), iK = ix('strike');
   if (iT < 0 || iF < 0 || iP < 0) return [];
   const out = [];
   for (let r = 1; r < vals.length; r++) {
-    const row = vals[r], f = date_(row[iF], tz), p = num_(row[iP]);
+    const row = vals[r];
+    if (iE >= 0 && norm_(row[iE]) === 'abierta') continue;   // las abiertas aún no tienen PyG realizada
+    const f = (iC >= 0 && date_(row[iC], tz)) || date_(row[iF], tz), p = num_(row[iP]);
     if (!f || isNaN(p)) continue;
-    out.push({ t: String(row[iT] || '').trim().toUpperCase(), tipo: String(row[iY] || '').trim(), f, fy: iFY >= 0 ? String(row[iFY]).trim() : f.slice(0, 4), pyg: p,
+    const fy = iFY >= 0 && String(row[iFY]).trim() ? String(row[iFY]).trim() : f.slice(0, 4);
+    out.push({ t: String(row[iT] || '').trim().toUpperCase(), tipo: String(row[iY] || '').trim(), f, fy, pyg: p,
       sym: iS >= 0 ? String(row[iS] || '').trim() : '', k: iK >= 0 ? num_(row[iK]) : NaN });
   }
   return out;

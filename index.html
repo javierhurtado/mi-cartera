@@ -574,11 +574,13 @@ function renderSummary(){
     <div class="kc"><div class="l">Rentab. total</div><div class="n ${cl(tot)}">${pc(pct(tot))}</div><div class="s">${eur(tot)}&nbsp;</div></div>
   </div><div class="kp4">${sm('Latente',lat)}${sm('Dividendos',div)}${sm('Opciones',opc)}${sm('Realizado',rea)}</div>`;
 }
+/* Capital neto metido en la posición: coste actual + pérdidas de cambios fiscales que arrastra la fila (PyG de Cartera = valor − capital) */
+const invOf=p=>{const b=(isFinite(p.val)?p.val:p.v)-p.pyg;return isFinite(b)&&b>0?b:p.cost};
 function renderPos(){
   const f=S,DVT={};D.divs.forEach(x=>DVT[x.t]=(DVT[x.t]||0)+(isFinite(x.gross)?x.gross:0));let rows=D.positions.filter(p=>vis(p.t)).map(p=>{
     const e=EMP[p.t]||{},dv=DVT[p.t]||0,tr=(p.pyg||0)+dv;
     const yp=p.q>0?p.val/p.q:NaN,yld=(e.divAnual>0&&yp>0)?e.divAnual/yp:NaN;
-    return{...p,dv,tr,trp:p.cost?tr/p.cost:NaN,pygp:p.cost?p.pyg/p.cost:NaN,pais:e.pais||'',name:e.name||'',broker:brokerOf(p.t),yld}});
+    const iv=invOf(p);return{...p,dv,tr,trp:iv?tr/iv:NaN,pygp:iv?p.pyg/iv:NaN,pais:e.pais||'',name:e.name||'',broker:brokerOf(p.t),yld}});
   const brokers=[...new Set(rows.map(r=>r.broker).filter(Boolean))].sort(),
         paises=[...new Set(rows.map(r=>r.pais).filter(Boolean))].sort(),
         divisas=[...new Set(rows.map(r=>r.ccy).filter(Boolean))].sort();
@@ -787,7 +789,7 @@ function cuadreNote(){
 const PG=[['','Sin agrupar'],['sector','Sector'],['pais','País'],['ccy','Divisa'],['broker','Broker']];
 function portItems(){
   const ps=D.positions.filter(p=>p.val>0&&vis(p.t)),tv=ps.reduce((s,p)=>s+p.val,0);
-  return ps.map(p=>{const e=EMP[p.t]||{};return{t:p.t,name:e.name||'',v:p.val,w:tv?p.val/tv:0,cost:p.cost,pyg:p.pyg,pygp:p.cost?p.pyg/p.cost:NaN,sector:p.sector||'Otros',sub:p.sub||'Otros',pais:e.pais||'Otros',ccy:p.ccy||'Otros',broker:brokerOf(p.t)||'Otros'}}).sort((a,b)=>b.v-a.v);
+  return ps.map(p=>{const e=EMP[p.t]||{};return{t:p.t,name:e.name||'',v:p.val,w:tv?p.val/tv:0,cost:invOf(p),pyg:p.pyg,pygp:invOf(p)?p.pyg/invOf(p):NaN,sector:p.sector||'Otros',sub:p.sub||'Otros',pais:e.pais||'Otros',ccy:p.ccy||'Otros',broker:brokerOf(p.t)||'Otros'}}).sort((a,b)=>b.v-a.v);
 }
 function groupsOf(items){
   if(!S.pg)return[{label:'',v:items.reduce((s,i)=>s+i.v,0),items}];
